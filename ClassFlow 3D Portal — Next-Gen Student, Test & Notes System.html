@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClassFlow 3D Portal — Next-Gen Student, Test & Notes System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #050816;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    /* 3D Tilt + Holographic Glare */
+    .tilt-card {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.18s ease-out, box-shadow 0.25s ease, border-color 0.25s ease;
+      will-change: transform;
+      overflow: hidden;
+    }
+    .tilt-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.16), transparent 65%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+    .tilt-card:hover::before { opacity: 1; }
+    .tilt-card:hover {
+      border-color: rgba(56, 189, 248, 0.35);
+      box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.7), 0 0 24px -6px rgba(56, 189, 248, 0.25);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.75; transform: scale(1.08); }
+    }
+    .aurora-orb { animation: pulseGlow 8s ease-in-out infinite; }
+  </style>
+</head>
+<body class="antialiased min-h-screen selection:bg-amber-400 selection:text-slate-950">
+
+  <!-- LOGIN VIEW WITH 3D WEBGL CONSTELLATION -->
+  <div id="loginView" class="relative min-h-screen flex items-center justify-center p-4 overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950">
+    <canvas id="login3dCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+    <div class="aurora-orb absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-600/20 blur-3xl pointer-events-none"></div>
+    <div class="aurora-orb absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-amber-500/15 blur-3xl pointer-events-none"></div>
+
+    <div class="relative z-10 w-full max-w-md glass-panel rounded-3xl shadow-2xl p-6 sm:p-8 space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-amber-300 flex items-center justify-center font-black text-2xl shadow-lg shadow-blue-900/50">C</div>
+        <h1 class="text-2xl font-black text-white tracking-tight">ClassFlow 3D Portal</h1>
+        <p class="text-xs sm:text-sm text-slate-400">Student Login • Timed MCQ Tests • Notes • Doubt Desk</p>
+      </div>
+
+      <!-- Role Toggle -->
+      <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950/70 border border-white/10 rounded-xl">
+        <button id="roleStudentBtn" type="button" class="py-2 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow transition">
+          Student Login
+        </button>
+        <button id="roleTeacherBtn" type="button" class="py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition">
+          Teacher / Admin
+        </button>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="loginId" id="loginIdLabel" class="block text-xs font-bold text-slate-300 mb-1">Student Roll Number</label>
+          <input id="loginId" type="text" value="NG-2026-104" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-white/15 text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+        </div>
+        <div>
+          <label for="loginPass" class="block text-xs font-bold text-slate-300 mb-1">Password</label>
+          <input id="loginPass" type="password" value="demo123" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-white/15 text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:brightness-110 text-slate-950 font-extrabold text-sm transition shadow-lg">
+          Sign In to Portal →
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-white/10 text-center space-y-2.5">
+        <div class="text-[11px] text-slate-400 font-medium">Instant 1-Click Live Preview (No typing needed):</div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="quickStudentBtn" type="button" class="py-2.5 px-3 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-200 hover:bg-blue-500/30 text-xs font-bold transition">
+            Demo Student
+          </button>
+          <button id="quickTeacherBtn" type="button" class="py-2.5 px-3 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-200 hover:bg-amber-500/30 text-xs font-bold transition">
+            Demo Teacher
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN PORTAL VIEW -->
+  <div id="portalView" class="hidden min-h-screen flex flex-col relative">
+    <!-- Subtle Ambient Background Glows -->
+    <div class="fixed top-0 left-1/4 w-96 h-96 bg-blue-700/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="fixed bottom-0 right-1/4 w-96 h-96 bg-indigo-700/10 rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- Top Header -->
+    <header class="bg-slate-950/85 backdrop-blur-xl border-b border-white/10 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-amber-300 flex items-center justify-center font-black shrink-0 shadow">C</div>
+          <div class="truncate">
+            <div class="font-extrabold text-white text-sm sm:text-base truncate">ClassFlow 3D Portal</div>
+            <div id="headerRoleBadge" class="text-[11px] font-semibold text-amber-400 leading-none">Student View • Class 10 CBSE</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="switchRoleBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-extrabold transition flex items-center gap-1.5 shadow">
+            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+            <span id="switchRoleText">Switch to Teacher</span>
+          </button>
+          <button id="logoutBtn" type="button" class="px-3 py-1.5 rounded-xl border border-white/15 text-slate-300 hover:bg-white/10 text-xs font-semibold transition">
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 border-t border-white/5 overflow-x-auto">
+        <nav id="portalTabs" class="flex items-center gap-1.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+          <!-- Populated dynamically -->
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+      <!-- STUDENT: OVERVIEW TAB -->
+      <section id="tab-overview" class="portal-section space-y-6">
+        <div class="rounded-3xl p-6 sm:p-7 bg-gradient-to-r from-blue-900/90 via-indigo-900/90 to-slate-900 border border-white/15 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-2 text-xs text-amber-300 font-bold uppercase tracking-wider">
+              <span>Roll No: NG-2026-104</span>
+              <span>•</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">🔥 12-Day Streak</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white">Welcome back, Aarav Deshmukh</h2>
+            <p class="text-xs sm:text-sm text-blue-200">Class 10 CBSE • Evening Batch (5:00 PM – 7:00 PM) • Nagpur Center</p>
+          </div>
+          <button id="overviewStartTestBtn" type="button" class="px-5 py-3 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm hover:bg-amber-300 transition shrink-0 shadow-lg flex items-center gap-2">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+            Take Live Timed Test →
+          </button>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="tilt-card glass-card rounded-2xl p-5">
+            <div class="text-xs text-slate-400 font-semibold">Attendance</div>
+            <div id="kpiAttendance" class="text-3xl font-black text-emerald-400 mt-1">92%</div>
+            <div class="text-[11px] text-slate-400 mt-1">23 / 25 classes attended</div>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-5">
+            <div class="text-xs text-slate-400 font-semibold">Avg Test Score</div>
+            <div id="kpiAvgScore" class="text-3xl font-black text-sky-400 mt-1">88%</div>
+            <div class="text-[11px] text-slate-400 mt-1">Rank #3 in batch</div>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-5">
+            <div class="text-xs text-slate-400 font-semibold">Live / Upcoming Tests</div>
+            <div id="kpiPendingTests" class="text-3xl font-black text-amber-400 mt-1">2</div>
+            <div class="text-[11px] text-slate-400 mt-1">1 live MCQ ready now</div>
+          </div>
+          <div class="tilt-card glass-card rounded-2xl p-5">
+            <div class="text-xs text-slate-400 font-semibold">Study Notes</div>
+            <div id="kpiNotesCount" class="text-3xl font-black text-violet-400 mt-1">5</div>
+            <div class="text-[11px] text-slate-400 mt-1">PDFs, Formulas &amp; PYQs</div>
+          </div>
+        </div>
+
+        <!-- Dual Charts + Batch Leaderboard -->
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 glass-card rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-white text-sm sm:text-base">Test Score Progression (%)</h3>
+              <span class="text-[11px] text-slate-400">Live updates after quiz</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="scoreChart"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 glass-card rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-white text-sm sm:text-base">Subject Mastery Radar</h3>
+              <span class="text-[11px] text-amber-300 font-semibold">Class 10 CBSE</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="radarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Batch Leaderboard -->
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+              <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+              Live Batch Toppers Leaderboard
+            </h3>
+            <span class="text-xs text-slate-400">Evening Batch • Dec 2026</span>
+          </div>
+          <div class="grid sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+            <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-between">
+              <div class="flex items-center gap-2.5"><span class="font-black text-amber-400 text-base">#1</span><span class="font-bold text-white">Ananya Deshpande</span></div>
+              <span class="font-extrabold text-amber-300">94%</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
+              <div class="flex items-center gap-2.5"><span class="font-black text-slate-300 text-base">#2</span><span class="font-bold text-white">Rohan Joshi</span></div>
+              <span class="font-extrabold text-sky-300">91%</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-blue-500/15 border border-blue-400/30 flex items-center justify-between">
+              <div class="flex items-center gap-2.5"><span class="font-black text-sky-400 text-base">#3</span><span class="font-bold text-white">Aarav Deshmukh (You)</span></div>
+              <span id="leaderYouScore" class="font-extrabold text-emerald-300">88%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STUDENT: TESTS TAB -->
+      <section id="tab-tests" class="portal-section hidden space-y-5">
+        <div>
+          <h2 class="text-2xl font-black text-white">Test Management &amp; Results</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Take timed online MCQ tests with instant auto-grading &amp; answer explanations.</p>
+        </div>
+        <div id="studentTestsList" class="grid md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- STUDENT: NOTES TAB -->
+      <section id="tab-notes" class="portal-section hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-black text-white">Study Notes &amp; Material Vault</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Preview chapter notes online or download revision sheets instantly.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="notesSearch" type="text" placeholder="Search topic..." class="px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950 text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            <select id="notesSubjectFilter" class="px-3.5 py-2 rounded-xl border border-white/15 bg-slate-950 text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <option value="All">All Subjects</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="Science">Science</option>
+              <option value="Social Science">Social Science</option>
+              <option value="English">English</option>
+            </select>
+          </div>
+        </div>
+        <div id="notesGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- STUDENT: DOUBT DESK TAB -->
+      <section id="tab-doubts" class="portal-section hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-black text-white">Live Student Doubt Desk</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Post a chapter doubt here, then switch to Teacher View to reply to it live!</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 glass-card rounded-2xl p-5 space-y-4">
+            <h3 class="font-bold text-white text-sm">Ask Your Teacher a Question</h3>
+            <form id="askDoubtForm" class="space-y-3">
+              <div>
+                <label for="doubtSubject" class="block text-xs font-bold text-slate-300 mb-1">Subject</label>
+                <select id="doubtSubject" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm">
+                  <option value="Science">Science</option>
+                  <option value="Mathematics">Mathematics</option>
+                  <option value="Social Science">Social Science</option>
+                  <option value="English">English</option>
+                </select>
+              </div>
+              <div>
+                <label for="doubtText" class="block text-xs font-bold text-slate-300 mb-1">Your Question *</label>
+                <textarea id="doubtText" required rows="3" placeholder="e.g., How do we decide sign convention for concave mirrors?" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition">
+                Post Doubt to Teacher
+              </button>
+            </form>
+          </div>
+          <div class="lg:col-span-7 space-y-3" id="studentDoubtsFeed"></div>
+        </div>
+      </section>
+
+      <!-- STUDENT: ATTENDANCE & FEES TAB -->
+      <section id="tab-attendance" class="portal-section hidden space-y-5">
+        <h2 class="text-2xl font-black text-white">Attendance &amp; Fee Receipts</h2>
+        <div class="grid md:grid-cols-2 gap-5">
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-white text-sm">Recent Attendance Log</h3>
+            <div class="divide-y divide-white/10 text-xs sm:text-sm">
+              <div class="py-3 flex justify-between"><span class="text-slate-300">23 Dec 2026 — Science (Ch. 12)</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-xs">Present</span></div>
+              <div class="py-3 flex justify-between"><span class="text-slate-300">22 Dec 2026 — Maths (Trigonometry)</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-xs">Present</span></div>
+              <div class="py-3 flex justify-between"><span class="text-slate-300">21 Dec 2026 — Sunday Weekly Test</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-xs">Present</span></div>
+              <div class="py-3 flex justify-between"><span class="text-slate-300">19 Dec 2026 — Social Science</span><span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold text-xs">Absent</span></div>
+            </div>
+          </div>
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-white text-sm">Fee Installments (2026–27)</h3>
+            <div class="divide-y divide-white/10 text-xs sm:text-sm">
+              <div class="py-3 flex justify-between items-center gap-2">
+                <div><div class="font-bold text-white">Term 1 Fee (Apr–Jul)</div><div class="text-xs text-slate-400">₹6,000 • Paid via UPI</div></div>
+                <button type="button" data-term="Term 1 (Apr–Jul 2026)" data-amt="₹6,000" data-rcpt="RCPT-2026-041" class="receipt-btn px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-bold text-xs transition">Receipt</button>
+              </div>
+              <div class="py-3 flex justify-between items-center gap-2">
+                <div><div class="font-bold text-white">Term 2 Fee (Aug–Nov)</div><div class="text-xs text-slate-400">₹6,000 • Paid via UPI</div></div>
+                <button type="button" data-term="Term 2 (Aug–Nov 2026)" data-amt="₹6,000" data-rcpt="RCPT-2026-089" class="receipt-btn px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-bold text-xs transition">Receipt</button>
+              </div>
+              <div class="py-3 flex justify-between items-center gap-2">
+                <div><div class="font-bold text-white">Term 3 Fee (Dec–Mar)</div><div class="text-xs text-slate-400">₹6,000 • Due 10 Jan 2027</div></div>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs">Upcoming</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TEACHER: MANAGE NOTES & TESTS TAB -->
+      <section id="tab-teacher-manage" class="portal-section hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-black text-white">Teacher Control Center</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Publish notes, schedule tests, or answer student doubts — updates sync instantly to Student View.</p>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-6">
+          <div class="glass-card rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-white flex items-center gap-2">
+              <i data-lucide="file-plus" class="w-4 h-4 text-sky-400"></i>
+              Upload / Publish Study Note
+            </h3>
+            <form id="addNoteForm" class="space-y-3">
+              <div>
+                <label for="noteTitle" class="block text-xs font-bold text-slate-300 mb-1">Chapter / Note Title *</label>
+                <input id="noteTitle" required type="text" placeholder="e.g., Quadratic Equations Formula Sheet" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="noteSubject" class="block text-xs font-bold text-slate-300 mb-1">Subject</label>
+                  <select id="noteSubject" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm">
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Science">Science</option>
+                    <option value="Social Science">Social Science</option>
+                    <option value="English">English</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="noteType" class="block text-xs font-bold text-slate-300 mb-1">Material Type</label>
+                  <select id="noteType" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm">
+                    <option value="Chapter Notes">Chapter Notes</option>
+                    <option value="Formula Sheet">Formula Sheet</option>
+                    <option value="PYQ Bank">PYQ Bank</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="noteContent" class="block text-xs font-bold text-slate-300 mb-1">Key Points / Summary *</label>
+                <textarea id="noteContent" required rows="3" placeholder="Enter formulas or revision instructions..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-sm transition">
+                Publish Note to Batch
+              </button>
+            </form>
+          </div>
+
+          <div class="glass-card rounded-2xl p-6 space-y-4">
+            <h3 class="font-bold text-white flex items-center gap-2">
+              <i data-lucide="calendar-plus" class="w-4 h-4 text-amber-400"></i>
+              Schedule New Chapter Test
+            </h3>
+            <form id="addTestForm" class="space-y-3">
+              <div>
+                <label for="testTitle" class="block text-xs font-bold text-slate-300 mb-1">Test Name *</label>
+                <input id="testTitle" required type="text" placeholder="e.g., Carbon & Its Compounds Unit Test" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="testSubject" class="block text-xs font-bold text-slate-300 mb-1">Subject</label>
+                  <select id="testSubject" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm">
+                    <option value="Science">Science</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Social Science">Social Science</option>
+                    <option value="English">English</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="testDate" class="block text-xs font-bold text-slate-300 mb-1">Date</label>
+                  <input id="testDate" required type="text" value="28 Dec 2026" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm" />
+                </div>
+              </div>
+              <div>
+                <label for="testMarks" class="block text-xs font-bold text-slate-300 mb-1">Total Marks</label>
+                <input id="testMarks" required type="number" min="10" max="100" value="40" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white text-sm" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition">
+                Schedule Test
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Teacher Doubt Replies -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <h3 class="font-bold text-white flex items-center gap-2">
+            <i data-lucide="message-circle-question" class="w-4 h-4 text-emerald-400"></i>
+            Answer Student Doubts (Live Sync)
+          </h3>
+          <div id="teacherDoubtsList" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TEACHER: STUDENT ROSTER & ATTENDANCE TAB -->
+      <section id="tab-teacher-students" class="portal-section hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-2xl font-black text-white">Batch Attendance &amp; Marks Roster</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Tap Present/Absent to mark today's attendance live.</p>
+          </div>
+          <div id="todayAttendanceSummary" class="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold"></div>
+        </div>
+        <div class="glass-card rounded-2xl overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-white/5 border-b border-white/10 text-slate-300 text-xs">
+              <tr>
+                <th class="py-3.5 px-4">Roll No</th>
+                <th class="py-3.5 px-4">Student Name</th>
+                <th class="py-3.5 px-4">Avg Score</th>
+                <th class="py-3.5 px-4">Fee Status</th>
+                <th class="py-3.5 px-4">Today's Attendance</th>
+              </tr>
+            </thead>
+            <tbody id="rosterBody" class="divide-y divide-white/10"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- LIVE TIMED MCQ TEST MODAL -->
+  <div id="quizModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h3 class="font-black text-lg text-white">Live Timed MCQ: Science &amp; Maths</h3>
+          <p class="text-xs text-slate-400">5 Questions • 2 Marks Each • Auto-Graded</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="quizTimer" class="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/30 text-amber-300 font-mono text-xs font-bold">03:00</div>
+          <button id="closeQuizBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div id="quizQuestionsContainer" class="space-y-4"></div>
+      <div id="quizResultBox" class="hidden p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-sm"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="submitQuizBtn" type="button" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-sm transition shadow-lg">
+          Submit Test &amp; Reveal Score
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTE PREVIEW MODAL -->
+  <div id="noteModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <span id="modalNoteSubject" class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-sky-300 text-xs font-bold"></span>
+          <h3 id="modalNoteTitle" class="font-extrabold text-lg text-white mt-1.5"></h3>
+        </div>
+        <button id="closeNoteBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalNoteBody" class="text-sm text-slate-200 whitespace-pre-line leading-relaxed bg-slate-950/70 p-4 rounded-2xl border border-white/10"></div>
+      <div class="flex justify-end gap-2">
+        <button id="downloadNoteBtn" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          Download Copy
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEE RECEIPT MODAL -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white text-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-blue-800">Official Digital Receipt</div>
+          <h3 class="font-black text-lg text-slate-900">ClassFlow Coaching Institute</h3>
+        </div>
+        <button id="closeReceiptBtn" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="receiptDetails" class="text-xs sm:text-sm space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200"></div>
+      <div class="flex justify-end">
+        <button id="downloadReceiptBtn" type="button" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs">
+          Download Receipt (.txt)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 border border-white/15 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-semibold flex items-center gap-2">
+    <i data-lucide="check-circle" class="w-4 h-4 text-amber-400"></i>
+    <span id="toastText">Done</span>
+  </div>
+
+  <script>
+    let currentRole = 'student';
+    let activeTab = 'overview';
+    let scoreChartInstance = null;
+    let radarChartInstance = null;
+    let activePreviewNote = null;
+    let activeReceipt = null;
+    let quizTimerInterval = null;
+
+    const state = {
+      tests: [
+        { id: 't1', title: 'Electricity & Trigonometry Live MCQ', subject: 'Science & Maths', date: 'Live Now', maxMarks: 10, status: 'live', score: null },
+        { id: 't2', title: 'Light: Reflection & Refraction', subject: 'Science', date: '18 Dec 2026', maxMarks: 40, status: 'completed', score: 36 },
+        { id: 't3', title: 'Quadratic Equations Unit Test', subject: 'Mathematics', date: '11 Dec 2026', maxMarks: 40, status: 'completed', score: 34 },
+        { id: 't4', title: 'Nationalism in India', subject: 'Social Science', date: '04 Dec 2026', maxMarks: 30, status: 'completed', score: 27 },
+        { id: 't5', title: 'Pre-Board Full Paper 1', subject: 'Mathematics', date: '02 Jan 2027', maxMarks: 80, status: 'upcoming', score: null }
+      ],
+      notes: [
+        { id: 'n1', title: 'Electricity — Formulas & Circuit Tricks', subject: 'Science', type: 'Formula Sheet', date: '20 Dec 2026', content: "• Ohm's Law: V = I × R\n• Series Resistance: Rs = R1 + R2 + R3\n• Parallel Resistance: 1/Rp = 1/R1 + 1/R2\n• Electric Power: P = VI = I²R = V²/R\n• Commercial Unit: 1 kWh = 3.6 × 10⁶ Joules" },
+        { id: 'n2', title: 'Trigonometry Identities Cheat Sheet', subject: 'Mathematics', type: 'Formula Sheet', date: '18 Dec 2026', content: "• sin²θ + cos²θ = 1\n• 1 + tan²θ = sec²θ\n• 1 + cot²θ = cosec²θ\n• Standard Values: sin 30° = 1/2, sin 45° = 1/√2, sin 60° = √3/2" },
+        { id: 'n3', title: 'Chemical Reactions & Equations PYQs', subject: 'Science', type: 'PYQ Bank', date: '15 Dec 2026', content: "1. Why is respiration considered an exothermic reaction?\n2. Write balanced equations for thermal decomposition of FeSO4.\n3. Differentiate between displacement and double displacement reactions." },
+        { id: 'n4', title: 'Rise of Nationalism in Europe — Timeline', subject: 'Social Science', type: 'Chapter Notes', date: '12 Dec 2026', content: "• 1789: French Revolution begins\n• 1804: Napoleonic Civil Code\n• 1815: Treaty of Vienna\n• 1871: Unification of Germany" },
+        { id: 'n5', title: 'Formal Letter & Analytical Paragraph Format', subject: 'English', type: 'Chapter Notes', date: '10 Dec 2026', content: "• Sender's Address → Date → Receiver's Address → Subject → Salutation → Body → Subscription.\n• Keep Analytical Paragraph between 100–120 words." }
+      ],
+      doubts: [
+        { id: 'd1', student: 'Aarav Deshmukh', subject: 'Science', question: 'Why does a convex mirror always form a diminished virtual image?', reply: 'Because its reflecting surface curves outward, diverging parallel rays so they appear to meet behind the mirror between P and F.' }
+      ],
+      roster: [
+        { roll: 'NG-2026-101', name: 'Ananya Deshpande', avg: '94%', fee: 'Paid', present: true },
+        { roll: 'NG-2026-102', name: 'Rohan Joshi', avg: '91%', fee: 'Paid', present: true },
+        { roll: 'NG-2026-103', name: 'Kabir Meshram', avg: '84%', fee: 'Due', present: false },
+        { roll: 'NG-2026-104', name: 'Aarav Deshmukh', avg: '88%', fee: 'Paid', present: true },
+        { roll: 'NG-2026-105', name: 'Priya Patwardhan', avg: '92%', fee: 'Paid', present: true }
+      ]
+    };
+
+    const quizQuestions = [
+      { q: '1. What is the SI unit of electrical resistance?', options: ['Ampere', 'Volt', 'Ohm', 'Watt'], ans: 2, exp: 'Resistance is measured in Ohms (Ω).' },
+      { q: '2. If sin θ = 1/2 (acute angle θ), what is θ?', options: ['30°', '45°', '60°', '90°'], ans: 0, exp: 'sin 30° = 1/2.' },
+      { q: '3. Which mirror is used as a rear-view mirror in vehicles?', options: ['Concave mirror', 'Convex mirror', 'Plane mirror', 'Parabolic mirror'], ans: 1, exp: 'Convex mirrors give a wider field of view and erect images.' },
+      { q: '4. What is the sum of the roots of x² - 5x + 6 = 0?', options: ['-5', '6', '5', '1'], ans: 2, exp: 'Sum of roots = -b/a = 5.' },
+      { q: '5. Which gas is released when zinc reacts with dilute HCl?', options: ['Oxygen', 'Carbon dioxide', 'Nitrogen', 'Hydrogen'], ans: 3, exp: 'Zn + 2HCl → ZnCl2 + H2↑.' }
+    ];
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+
+    function bindTiltCards(root = document) {
+      root.querySelectorAll('.tilt-card').forEach(card => {
+        if (card.dataset.tiltBound) return;
+        card.dataset.tiltBound = '1';
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const rx = ((y / rect.height) - 0.5) * -10;
+          const ry = ((x / rect.width) - 0.5) * 10;
+          card.style.setProperty('--mx', `${x}px`);
+          card.style.setProperty('--my', `${y}px`);
+          card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-3px)`;
+        });
+        card.addEventListener('mouseleave', () => {
+          card.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0)';
+        });
+      });
+    }
+
+    // Login Role Selector
+    let loginRole = 'student';
+    document.getElementById('roleStudentBtn').addEventListener('click', () => {
+      loginRole = 'student';
+      document.getElementById('roleStudentBtn').className = 'py-2 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow transition';
+      document.getElementById('roleTeacherBtn').className = 'py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition';
+      document.getElementById('loginIdLabel').textContent = 'Student Roll Number';
+      document.getElementById('loginId').value = 'NG-2026-104';
+    });
+
+    document.getElementById('roleTeacherBtn').addEventListener('click', () => {
+      loginRole = 'teacher';
+      document.getElementById('roleTeacherBtn').className = 'py-2 rounded-lg text-xs sm:text-sm font-bold bg-blue-600 text-white shadow transition';
+      document.getElementById('roleStudentBtn').className = 'py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition';
+      document.getElementById('loginIdLabel').textContent = 'Teacher / Admin ID';
+      document.getElementById('loginId').value = 'teacher01';
+    });
+
+    function enterPortal(role) {
+      currentRole = role;
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('portalView').classList.remove('hidden');
+      setupRoleUI();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => { e.preventDefault(); enterPortal(loginRole); });
+    document.getElementById('quickStudentBtn').addEventListener('click', () => enterPortal('student'));
+    document.getElementById('quickTeacherBtn').addEventListener('click', () => enterPortal('teacher'));
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      document.getElementById('portalView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    });
+
+    document.getElementById('switchRoleBtn').addEventListener('click', () => {
+      currentRole = currentRole === 'student' ? 'teacher' : 'student';
+      setupRoleUI();
+      showToast(`Switched to ${currentRole === 'student' ? 'Student' : 'Teacher'} View`);
+    });
+
+    function setupRoleUI() {
+      const badge = document.getElementById('headerRoleBadge');
+      const switchText = document.getElementById('switchRoleText');
+      const tabsNav = document.getElementById('portalTabs');
+
+      if (currentRole === 'student') {
+        badge.textContent = 'Student View • Class 10 CBSE';
+        switchText.textContent = 'Switch to Teacher';
+        const tabs = [
+          { id: 'overview', label: 'Dashboard' },
+          { id: 'tests', label: 'Tests & Results' },
+          { id: 'notes', label: 'Study Notes' },
+          { id: 'doubts', label: 'Doubt Desk' },
+          { id: 'attendance', label: 'Attendance & Fees' }
+        ];
+        tabsNav.innerHTML = tabs.map(t => `<button data-tab="${t.id}" class="tab-btn px-3.5 py-2 rounded-xl transition">${t.label}</button>`).join('');
+        activeTab = 'overview';
+      } else {
+        badge.textContent = 'Teacher / Admin View • Batch Manager';
+        switchText.textContent = 'Switch to Student';
+        const tabs = [
+          { id: 'teacher-manage', label: 'Publish Notes, Tests & Doubts' },
+          { id: 'teacher-students', label: 'Attendance & Roster' },
+          { id: 'notes', label: 'All Published Notes' }
+        ];
+        tabsNav.innerHTML = tabs.map(t => `<button data-tab="${t.id}" class="tab-btn px-3.5 py-2 rounded-xl transition">${t.label}</button>`).join('');
+        activeTab = 'teacher-manage';
+      }
+
+      tabsNav.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.getAttribute('data-tab');
+          renderActiveTab();
+        });
+      });
+
+      renderAll();
+      renderActiveTab();
+    }
+
+    function renderActiveTab() {
+      document.querySelectorAll('.portal-section').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById(`tab-${activeTab}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.getAttribute('data-tab') === activeTab) {
+          btn.className = 'tab-btn px-3.5 py-2 rounded-xl bg-blue-600 text-white shadow transition';
+        } else {
+          btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-slate-400 hover:bg-white/10 hover:text-white transition';
+        }
+      });
+
+      if (activeTab === 'overview') renderCharts();
+      bindTiltCards();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderKPIs() {
+      const completed = state.tests.filter(t => t.status === 'completed');
+      const avg = completed.length
+        ? Math.round(completed.reduce((sum, t) => sum + (t.score / t.maxMarks) * 100, 0) / completed.length)
+        : 0;
+      const pending = state.tests.filter(t => t.status !== 'completed').length;
+      document.getElementById('kpiAvgScore').textContent = `${avg}%`;
+      document.getElementById('leaderYouScore').textContent = `${avg}%`;
+      document.getElementById('kpiPendingTests').textContent = String(pending);
+      document.getElementById('kpiNotesCount').textContent = String(state.notes.length);
+    }
+
+    function renderCharts() {
+      if (!window.Chart) return;
+      const canvas1 = document.getElementById('scoreChart');
+      const completed = state.tests.filter(t => t.status === 'completed');
+      const labels = completed.map(t => t.title.length > 16 ? t.title.slice(0, 16) + '…' : t.title);
+      const data = completed.map(t => Math.round((t.score / t.maxMarks) * 100));
+
+      if (scoreChartInstance) scoreChartInstance.destroy();
+      scoreChartInstance = new Chart(canvas1, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Score (%)',
+            data,
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.16)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 5,
+            pointBackgroundColor: '#f59e0b'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: '#94a3b8', callback: v => v + '%' } },
+            x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      const canvas2 = document.getElementById('radarChart');
+      if (radarChartInstance) radarChartInstance.destroy();
+      radarChartInstance = new Chart(canvas2, {
+        type: 'radar',
+        data: {
+          labels: ['Maths', 'Physics', 'Chemistry', 'Biology', 'SST', 'English'],
+          datasets: [{
+            label: 'Mastery',
+            data: [92, 88, 85, 90, 89, 94],
+            backgroundColor: 'rgba(245, 158, 11, 0.22)',
+            borderColor: '#f59e0b',
+            pointBackgroundColor: '#38bdf8'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            r: {
+              min: 50, max: 100,
+              grid: { color: 'rgba(255,255,255,0.1)' },
+              angleLines: { color: 'rgba(255,255,255,0.1)' },
+              pointLabels: { color: '#cbd5e1', font: { size: 11 } },
+              ticks: { display: false }
+            }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function renderTests() {
+      const container = document.getElementById('studentTestsList');
+      container.innerHTML = state.tests.map(t => {
+        let badge = '';
+        let action = '';
+        if (t.status === 'live') {
+          badge = '<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">Live Timed MCQ</span>';
+          action = `<button data-quiz-id="${t.id}" class="start-quiz-btn mt-4 w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition shadow">Start Timed Test →</button>`;
+        } else if (t.status === 'completed') {
+          const pct = Math.round((t.score / t.maxMarks) * 100);
+          badge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">Scored ${t.score}/${t.maxMarks} (${pct}%)</span>`;
+          action = `<div class="mt-4 text-xs text-slate-400 font-medium">Evaluated • Auto-synced with rank card</div>`;
+        } else {
+          badge = '<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300 text-xs font-bold">Upcoming</span>';
+          action = `<div class="mt-4 text-xs text-sky-400 font-semibold">Scheduled for ${t.date}</div>`;
+        }
+
+        return `
+          <div class="tilt-card glass-card rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-semibold text-slate-400">${t.subject}</span>
+                ${badge}
+              </div>
+              <h3 class="font-bold text-white text-base">${t.title}</h3>
+              <div class="text-xs text-slate-400 mt-1">Date: ${t.date} • Max Marks: ${t.maxMarks}</div>
+            </div>
+            ${action}
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.start-quiz-btn').forEach(btn => btn.addEventListener('click', openQuizModal));
+      bindTiltCards(container);
+    }
+
+    function renderNotes() {
+      const search = document.getElementById('notesSearch').value.trim().toLowerCase();
+      const subj = document.getElementById('notesSubjectFilter').value;
+      const filtered = state.notes.filter(n => {
+        const matchSubj = subj === 'All' || n.subject === subj;
+        const matchText = !search || n.title.toLowerCase().includes(search) || n.content.toLowerCase().includes(search);
+        return matchSubj && matchText;
+      });
+
+      const grid = document.getElementById('notesGrid');
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-sm text-slate-400 glass-card rounded-2xl">No notes match your filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(n => `
+        <div class="tilt-card glass-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-sky-300 text-[11px] font-bold">${n.subject}</span>
+              <span class="text-[11px] text-slate-400">${n.date}</span>
+            </div>
+            <h3 class="font-bold text-white text-sm sm:text-base">${n.title}</h3>
+            <div class="text-xs text-slate-400 mt-1">${n.type}</div>
+          </div>
+          <div class="flex gap-2">
+            <button data-note-id="${n.id}" class="preview-note-btn flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition">Preview</button>
+            <button data-note-id="${n.id}" class="dl-note-btn px-3 py-2 rounded-xl border border-white/15 hover:bg-white/10 text-slate-300 text-xs font-semibold transition">Download</button>
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.preview-note-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const note = state.notes.find(x => x.id === btn.getAttribute('data-note-id'));
+          if (note) openNoteModal(note);
+        });
+      });
+      grid.querySelectorAll('.dl-note-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const note = state.notes.find(x => x.id === btn.getAttribute('data-note-id'));
+          if (note) downloadNote(note);
+        });
+      });
+      bindTiltCards(grid);
+    }
+
+    function renderDoubts() {
+      const studentFeed = document.getElementById('studentDoubtsFeed');
+      studentFeed.innerHTML = state.doubts.map(d => `
+        <div class="glass-card rounded-2xl p-5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-sky-300 text-xs font-bold">${d.subject}</span>
+            <span class="text-[11px] ${d.reply ? 'text-emerald-400' : 'text-amber-400'} font-bold">${d.reply ? 'Answered by Teacher' : 'Awaiting Teacher Reply'}</span>
+          </div>
+          <div class="font-bold text-white text-sm">${d.question}</div>
+          ${d.reply
+            ? `<div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/20 text-xs text-emerald-200"><strong class="text-emerald-300">Teacher:</strong> ${d.reply}</div>`
+            : `<div class="text-xs text-slate-400 italic">Switch to Teacher View to answer this doubt live!</div>`
+          }
+        </div>
+      `).join('');
+
+      const teacherFeed = document.getElementById('teacherDoubtsList');
+      teacherFeed.innerHTML = state.doubts.map(d => `
+        <div class="p-4 rounded-2xl bg-slate-950/60 border border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-sky-300">${d.student} • ${d.subject}</span>
+            <span class="${d.reply ? 'text-emerald-400' : 'text-amber-400'} font-bold">${d.reply ? 'Resolved' : 'Pending'}</span>
+          </div>
+          <div class="text-sm text-white font-semibold">${d.question}</div>
+          <div class="flex gap-2">
+            <input type="text" data-reply-input="${d.id}" value="${d.reply || ''}" placeholder="Type teacher reply..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs" />
+            <button type="button" data-reply-btn="${d.id}" class="reply-doubt-btn px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">Save Reply</button>
+          </div>
+        </div>
+      `).join('');
+
+      teacherFeed.querySelectorAll('.reply-doubt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-reply-btn');
+          const inp = teacherFeed.querySelector(`[data-reply-input="${id}"]`);
+          const doubt = state.doubts.find(x => x.id === id);
+          if (doubt && inp && inp.value.trim()) {
+            doubt.reply = inp.value.trim();
+            renderDoubts();
+            showToast('Reply synced to Student Doubt Desk!');
+          }
+        });
+      });
+    }
+
+    function renderRoster() {
+      const body = document.getElementById('rosterBody');
+      const presentCount = state.roster.filter(r => r.present).length;
+      document.getElementById('todayAttendanceSummary').textContent = `Today: ${presentCount}/${state.roster.length} Present`;
+
+      body.innerHTML = state.roster.map((r, idx) => `
+        <tr class="hover:bg-white/5 transition">
+          <td class="py-3.5 px-4 font-mono text-xs text-slate-400">${r.roll}</td>
+          <td class="py-3.5 px-4 font-bold text-white">${r.name}</td>
+          <td class="py-3.5 px-4 text-sky-300 font-semibold">${r.avg}</td>
+          <td class="py-3.5 px-4">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${r.fee === 'Paid' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${r.fee}</span>
+          </td>
+          <td class="py-3.5 px-4">
+            <button data-idx="${idx}" class="toggle-att-btn px-3 py-1 rounded-lg text-xs font-extrabold transition ${r.present ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-rose-500/25 text-rose-300 hover:bg-rose-500/35'}">
+              ${r.present ? 'Present' : 'Absent'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      body.querySelectorAll('.toggle-att-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-idx'));
+          state.roster[idx].present = !state.roster[idx].present;
+          renderRoster();
+          showToast(`Marked ${state.roster[idx].name} as ${state.roster[idx].present ? 'Present' : 'Absent'}`);
+        });
+      });
+    }
+
+    // Quiz Modal with Countdown Timer & Confetti
+    function openQuizModal() {
+      clearInterval(quizTimerInterval);
+      let secs = 180;
+      const timerEl = document.getElementById('quizTimer');
+      timerEl.textContent = '03:00';
+      quizTimerInterval = setInterval(() => {
+        secs--;
+        if (secs <= 0) { clearInterval(quizTimerInterval); timerEl.textContent = '00:00'; return; }
+        const m = String(Math.floor(secs / 60)).padStart(2, '0');
+        const s = String(secs % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+      }, 1000);
+
+      const container = document.getElementById('quizQuestionsContainer');
+      document.getElementById('quizResultBox').classList.add('hidden');
+      document.getElementById('submitQuizBtn').classList.remove('hidden');
+      container.innerHTML = quizQuestions.map((item, qIdx) => `
+        <div class="p-4 rounded-2xl bg-slate-950/70 border border-white/10 space-y-2.5">
+          <div class="font-bold text-sm text-white">${item.q}</div>
+          <div class="grid sm:grid-cols-2 gap-2">
+            ${item.options.map((opt, oIdx) => `
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:border-amber-400/50 text-xs sm:text-sm text-slate-200">
+                <input type="radio" name="q_${qIdx}" value="${oIdx}" class="accent-amber-400" />
+                <span>${opt}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div id="qExp_${qIdx}" class="hidden text-xs pt-1"></div>
+        </div>
+      `).join('');
+      document.getElementById('quizModal').classList.remove('hidden');
+    }
+
+    document.getElementById('closeQuizBtn').addEventListener('click', () => {
+      clearInterval(quizTimerInterval);
+      document.getElementById('quizModal').classList.add('hidden');
+    });
+
+    document.getElementById('submitQuizBtn').addEventListener('click', () => {
+      clearInterval(quizTimerInterval);
+      let correct = 0;
+      quizQuestions.forEach((item, qIdx) => {
+        const chosen = document.querySelector(`input[name="q_${qIdx}"]:checked`);
+        const expEl = document.getElementById(`qExp_${qIdx}`);
+        const isRight = chosen && Number(chosen.value) === item.ans;
+        if (isRight) correct++;
+        if (expEl) {
+          expEl.classList.remove('hidden');
+          expEl.className = `text-xs pt-1 font-semibold ${isRight ? 'text-emerald-400' : 'text-amber-300'}`;
+          expEl.textContent = `${isRight ? '✓ Correct!' : '✗ Correct answer: ' + item.options[item.ans]} — ${item.exp}`;
+        }
+      });
+      const marks = correct * 2;
+      const box = document.getElementById('quizResultBox');
+      box.innerHTML = `<div class="font-black text-base text-emerald-300">Score: ${marks} / 10 (${correct} of 5 correct)</div><div class="text-xs mt-1">Result saved to your dashboard, leaderboard, and progression chart!</div>`;
+      box.classList.remove('hidden');
+      document.getElementById('submitQuizBtn').classList.add('hidden');
+
+      const liveTest = state.tests.find(t => t.id === 't1');
+      if (liveTest) { liveTest.status = 'completed'; liveTest.score = marks; liveTest.date = 'Completed Today'; }
+      renderAll();
+      if (activeTab === 'overview') renderCharts();
+      if (window.confetti) confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+      showToast(`Test submitted! Score: ${marks}/10`);
+    });
+
+    document.getElementById('overviewStartTestBtn').addEventListener('click', () => {
+      const liveTest = state.tests.find(t => t.status === 'live');
+      if (liveTest) openQuizModal();
+      else { activeTab = 'tests'; renderActiveTab(); }
+    });
+
+    // Note Modal & Download
+    function openNoteModal(note) {
+      activePreviewNote = note;
+      document.getElementById('modalNoteSubject').textContent = `${note.subject} • ${note.type}`;
+      document.getElementById('modalNoteTitle').textContent = note.title;
+      document.getElementById('modalNoteBody').textContent = note.content;
+      document.getElementById('noteModal').classList.remove('hidden');
+    }
+
+    function downloadNote(note) {
+      const text = `${note.title}\nSubject: ${note.subject} (${note.type})\nDate: ${note.date}\n\n${note.content}\n`;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${note.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded "${note.title}"`);
+    }
+
+    document.getElementById('closeNoteBtn').addEventListener('click', () => document.getElementById('noteModal').classList.add('hidden'));
+    document.getElementById('downloadNoteBtn').addEventListener('click', () => { if (activePreviewNote) downloadNote(activePreviewNote); });
+
+    // Fee Receipt Modal
+    document.querySelectorAll('.receipt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeReceipt = { term: btn.dataset.term, amt: btn.dataset.amt, rcpt: btn.dataset.rcpt };
+        document.getElementById('receiptDetails').innerHTML = `
+          <div class="flex justify-between"><span class="text-slate-500">Receipt No:</span><span class="font-bold">${activeReceipt.rcpt}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Student:</span><span class="font-bold">Aarav Deshmukh (NG-2026-104)</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Batch:</span><span class="font-bold">Class 10 CBSE Evening</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Installment:</span><span class="font-bold">${activeReceipt.term}</span></div>
+          <div class="flex justify-between border-t border-slate-200 pt-2 mt-2"><span class="font-bold">Amount Paid (UPI):</span><span class="font-black text-emerald-700">${activeReceipt.amt}</span></div>
+        `;
+        document.getElementById('receiptModal').classList.remove('hidden');
+      });
+    });
+    document.getElementById('closeReceiptBtn').addEventListener('click', () => document.getElementById('receiptModal').classList.add('hidden'));
+    document.getElementById('downloadReceiptBtn').addEventListener('click', () => {
+      if (!activeReceipt) return;
+      const text = `OFFICIAL FEE RECEIPT\nReceipt No: ${activeReceipt.rcpt}\nStudent: Aarav Deshmukh (NG-2026-104)\nInstallment: ${activeReceipt.term}\nAmount Paid: ${activeReceipt.amt} (UPI)\nStatus: PAID\n`;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${activeReceipt.rcpt}.txt`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${activeReceipt.rcpt}`);
+    });
+
+    // Filters & Forms
+    document.getElementById('notesSearch').addEventListener('input', renderNotes);
+    document.getElementById('notesSubjectFilter').addEventListener('change', renderNotes);
+
+    document.getElementById('askDoubtForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.doubts.unshift({
+        id: 'd' + Date.now(),
+        student: 'Aarav Deshmukh',
+        subject: document.getElementById('doubtSubject').value,
+        question: document.getElementById('doubtText').value.trim(),
+        reply: ''
+      });
+      e.target.reset();
+      renderDoubts();
+      showToast('Doubt posted! Switch to Teacher View to reply.');
+    });
+
+    document.getElementById('addNoteForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newNote = {
+        id: 'n' + Date.now(),
+        title: document.getElementById('noteTitle').value.trim(),
+        subject: document.getElementById('noteSubject').value,
+        type: document.getElementById('noteType').value,
+        date: 'Just Now',
+        content: document.getElementById('noteContent').value.trim()
+      };
+      state.notes.unshift(newNote);
+      e.target.reset();
+      renderAll();
+      showToast(`Published "${newNote.title}" to Student Vault!`);
+    });
+
+    document.getElementById('addTestForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newTest = {
+        id: 't' + Date.now(),
+        title: document.getElementById('testTitle').value.trim(),
+        subject: document.getElementById('testSubject').value,
+        date: document.getElementById('testDate').value.trim(),
+        maxMarks: Number(document.getElementById('testMarks').value) || 40,
+        status: 'upcoming',
+        score: null
+      };
+      state.tests.unshift(newTest);
+      e.target.reset();
+      document.getElementById('testDate').value = '28 Dec 2026';
+      document.getElementById('testMarks').value = '40';
+      renderAll();
+      showToast(`Scheduled "${newTest.title}"!`);
+    });
+
+    function renderAll() {
+      renderKPIs();
+      renderTests();
+      renderNotes();
+      renderDoubts();
+      renderRoster();
+    }
+
+    // Three.js 3D Holographic Particle Mesh for Login Screen
+    function initLogin3D() {
+      const canvas = document.getElementById('login3dCanvas');
+      if (!canvas || !window.THREE) return;
+      try {
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+        camera.position.z = 26;
+
+        const torus = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(9, 2),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.16 })
+        );
+        scene.add(torus);
+
+        const count = 360;
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * 60;
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const points = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.25, transparent: true, opacity: 0.7 }));
+        scene.add(points);
+
+        function resize() {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        let mx = 0, my = 0;
+        window.addEventListener('mousemove', (e) => {
+          mx = (e.clientX / window.innerWidth - 0.5) * 2;
+          my = (e.clientY / window.innerHeight - 0.5) * 2;
+        });
+
+        function animate() {
+          requestAnimationFrame(animate);
+          torus.rotation.x += 0.0025;
+          torus.rotation.y += 0.004;
+          points.rotation.y -= 0.0015;
+          camera.position.x += (mx * 3 - camera.position.x) * 0.04;
+          camera.position.y += (-my * 2 - camera.position.y) * 0.04;
+          camera.lookAt(scene.position);
+          renderer.render(scene, camera);
+        }
+        animate();
+      } catch (e) {}
+    }
+
+    window.addEventListener('load', initLogin3D);
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
